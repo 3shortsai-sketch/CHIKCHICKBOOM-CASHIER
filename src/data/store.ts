@@ -388,7 +388,7 @@ export function patchDay(id: string, patch: Partial<BusinessDay>) {
 }
 
 /** Add one entry to a list on the day (e.g. a waste entry) without overwriting entries from other devices. */
-export function appendToDay(id: string, field: 'waste', item: { id: string }) {
+export function appendToDay(id: string, field: 'waste' | 'winners', item: { id: string }) {
   commit({ type: 'append', col: 'days', id, field, item });
 }
 

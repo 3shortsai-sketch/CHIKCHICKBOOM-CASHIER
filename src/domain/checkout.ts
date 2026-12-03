@@ -36,6 +36,7 @@ export type CheckoutInput = {
   cashier: string;
   cardId?: string;
   customerName?: string;
+  kitchenNote?: string;
   rewardsRedeemed: number[];
   voucher?: { code: string; amount: number };
   method: PaymentMethod;
@@ -99,6 +100,7 @@ export function duplicateReference(orders: Order[], dayId: string, reference: st
 }
 
 export function createOrder(i: CheckoutInput): Order {
+  if (!cleanName(i.customerName)) throw new Error("Type the customer's name first.");
   // Keep today's extras prices and unit costs on each line (copies: the cart is not changed).
   const lines = i.lines.map((l) => snapshotLine(l, i.settings));
   const due = amountDue(lines, i.settings, i.voucher?.amount ?? 0);
@@ -122,6 +124,7 @@ export function createOrder(i: CheckoutInput): Order {
     voucher: i.voucher,
     cardId: i.cardId,
     customerName: cleanName(i.customerName),
+    kitchenNote: i.kitchenNote?.replace(/\s+/g, ' ').trim().slice(0, 120) || undefined,
     stampsEarned: baseStamps(i.cardId, i.rewardsRedeemed, i.settings),
     rewardsRedeemed: i.rewardsRedeemed,
     payment: { method: i.method, due, tendered, change: tendered - due, reference: i.reference || undefined },

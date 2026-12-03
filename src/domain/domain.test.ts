@@ -35,7 +35,7 @@ const day: BusinessDay = {
 };
 
 function order(lines: OrderLine[], over: Partial<Parameters<typeof createOrder>[0]> = {}, existing: Order[] = []): Order {
-  const base = { lines, day, orders: existing, prefix: 'A', cashier: 'Ana', rewardsRedeemed: [], method: 'cash' as const, tendered: 10000, settings: s, now: Date.parse('2026-11-15T12:00:00') };
+  const base = { lines, day, orders: existing, prefix: 'A', cashier: 'Ana', customerName: 'Ana', rewardsRedeemed: [], method: 'cash' as const, tendered: 10000, settings: s, now: Date.parse('2026-11-15T12:00:00') };
   return createOrder({ ...base, ...over });
 }
 
@@ -453,7 +453,8 @@ describe('Popular tab and customer names', () => {
 
   it('keeps only a tidy first name on the order', () => {
     expect(order([bowl()], { customerName: '  Ana   Marie  ' }).customerName).toBe('Ana Marie');
-    expect(order([bowl()], { customerName: '   ' }).customerName).toBeUndefined();
+    // A name is required to pay.
+    expect(() => order([bowl()], { customerName: '   ' })).toThrow("Type the customer's name first.");
     expect(cleanName('x'.repeat(40))).toHaveLength(20);
   });
 });
