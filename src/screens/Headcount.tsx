@@ -280,7 +280,7 @@ function PasteHeadcount({ s, onClose }: { s: Settings; onClose: () => void }) {
         <p className="muted small">
           One line per product: the name, then one number for each day. The first line names the days (Product, Nov 23, Nov 24…). Paste the <b>units sold</b> table, or the <b>sales in pesos</b> table with its extra, Gross, "Less:" and Net lines. Copy it straight from a sheet, a chat or a table.
         </p>
-        <textarea className="input headcount-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Product, Nov 23, Nov 24, Nov 25, Nov 27, Total\nMango Slushie, 31, 43, 27, 33, 134'} autoFocus />
+        <textarea className="input headcount-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Product, Nov 23, Nov 24, Nov 25, Nov 27, Total\nRegular Chicken Rice Bowl, 7, 5, 4, 13, 29\nMango Slushie, 31, 43, 27, 33, 134\nExtra sauce (wheel prize), 0, 0, 1, 0, 1\nTotal units, 139, 144, 145, 172, 600'} autoFocus />
         <div className="segmented" role="radiogroup" aria-label="Which table is this">
           <button className={kind === 'units' ? 'selected' : ''} onClick={() => setChosen('units')}>
             Units sold
