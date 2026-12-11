@@ -307,5 +307,34 @@ export type Settings = {
   pickupTimes?: Partial<Record<import('./pickup').PickupSlot, string>>;
   /** Minutes after which a kitchen card turns red. */
   kitchenLateMinutes: number;
+  /** The booth's own count of what sold each bazaar day, pasted in on the Dashboard. */
+  headcount?: Headcount;
   updatedAt: number;
+};
+
+/** One product line of the headcount: units sold per day, at one price. */
+export type HeadcountRow = {
+  /** The name as it was written in the pasted table. */
+  name: string;
+  /** The menu item or combo it was matched to (undefined: not on the menu). */
+  itemId?: string;
+  /** Name on today's menu, when matched. */
+  menuName?: string;
+  /** Price of one, in pesos. 0 for a free wheel prize or a name not on the menu. */
+  price: number;
+  /** Units sold on each day, in the same order as Headcount.days. */
+  units: number[];
+  /** A free wheel prize: counted as units, not as sales. */
+  free?: boolean;
+};
+
+/** The booth's own count of units sold per product per day. */
+export type Headcount = {
+  /** Column names as written in the table, e.g. "Nov 23". */
+  days: string[];
+  rows: HeadcountRow[];
+  /** Real revenue per day, typed in by the booth (null = not typed). */
+  revenue?: (number | null)[];
+  savedAt: number;
+  by: string;
 };
