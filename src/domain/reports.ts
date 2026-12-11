@@ -399,17 +399,16 @@ export function bestSellers(day: BusinessDay | undefined, all: Order[], s: Setti
     .map(([id]) => id);
 }
 
-export type Win = { orderId?: string; number?: string; name?: string; prize: PrizeId; at: number; manual?: boolean };
+export type Win = { orderId: string; number: string; prize: PrizeId; at: number };
 
-/** Latest wheel wins today, newest first ("Try again" is not a win): logged spins and winners added by hand. */
+/** Latest wheel wins today, newest first ("Try again" is not a win). */
 export function recentWins(day: BusinessDay | undefined, all: Order[], n = 5): Win[] {
   const wins: Win[] = [];
   for (const o of liveOrders(dayOrders(day, all))) {
     for (const sp of o.spins) {
-      if (sp.prize !== 'tryAgain') wins.push({ orderId: o.id, number: o.number, name: o.customerName, prize: sp.prize, at: sp.at });
+      if (sp.prize !== 'tryAgain') wins.push({ orderId: o.id, number: o.number, prize: sp.prize, at: sp.at });
     }
   }
-  for (const w of day?.winners ?? []) if (w.prize !== 'tryAgain') wins.push({ name: w.name, prize: w.prize, at: w.at, manual: true });
   return wins.sort((a, b) => b.at - a.at).slice(0, n);
 }
 

@@ -9,14 +9,11 @@ export function itemById(settings: Settings, id: string): MenuItem | undefined {
   return settings.menu.find((m) => m.id === id);
 }
 
-/** A bowl with no free side ("No side" in the picker). */
-export const NO_SIDE = 'No side';
+type ExtraPrices = { side: number; sauce: number };
 
-type ExtraPrices = { side: number; sauce: number; rice: number };
-
-function extrasFor(c: { extraSides?: string[]; extraSauce?: number; extraRice?: number } | undefined, p: ExtraPrices): number {
+function extrasFor(c: { extraSides?: string[]; extraSauce?: number } | undefined, p: ExtraPrices): number {
   if (!c) return 0;
-  return (c.extraSides?.length ?? 0) * p.side + (c.extraSauce ?? 0) * p.sauce + (c.extraRice ?? 0) * p.rice;
+  return (c.extraSides?.length ?? 0) * p.side + (c.extraSauce ?? 0) * p.sauce;
 }
 
 /**
@@ -24,7 +21,7 @@ function extrasFor(c: { extraSides?: string[]; extraSauce?: number; extraRice?: 
  * keeps the extras prices it was sold at; a cart line uses today's prices.
  */
 export function lineUnitTotal(line: OrderLine, s: Settings): number {
-  const p: ExtraPrices = { side: line.extraSidePrice ?? s.extraSidePrice, sauce: line.extraSaucePrice ?? s.extraSaucePrice, rice: line.extraRicePrice ?? s.extraRicePrice ?? 20 };
+  const p: ExtraPrices = { side: line.extraSidePrice ?? s.extraSidePrice, sauce: line.extraSaucePrice ?? s.extraSaucePrice };
   let extras = extrasFor(line.choices, p);
   if (line.combo) extras += line.combo.parts.reduce((sum, part) => sum + extrasFor(part, p), 0);
   return line.unitPrice + extras;
@@ -73,7 +70,7 @@ export function lineCostEach(line: OrderLine, s: Settings): number {
 
 /** A copy of the line that remembers today's extras prices and unit cost (see OrderLine). */
 export function snapshotLine(line: OrderLine, s: Settings): OrderLine {
-  return { ...line, extraSidePrice: s.extraSidePrice, extraSaucePrice: s.extraSaucePrice, extraRicePrice: s.extraRicePrice ?? 20, costEach: lineCostEach(line, s) };
+  return { ...line, extraSidePrice: s.extraSidePrice, extraSaucePrice: s.extraSaucePrice, costEach: lineCostEach(line, s) };
 }
 
 /** Spins one combo earns. */

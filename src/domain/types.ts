@@ -49,8 +49,6 @@ export type Choices = {
   extraSides?: string[];
   extraSauce?: number;
   dip?: string;
-  /** Bowls: extra cups of rice, each costs settings.extraRicePrice. */
-  extraRice?: number;
   /** Mango Shake / Watermelon Juice: more fresh fruit on top (default), or fries (80 g). */
   topping?: 'fruit' | 'fries';
 };
@@ -79,8 +77,6 @@ export type OrderLine = {
   // in Setup later does not rewrite this order. Old lines may not have them.
   /** Price of one extra side when this was sold. */
   extraSidePrice?: number;
-  /** Extra rice price when sold. */
-  extraRicePrice?: number;
   /** Price of one extra sauce when this was sold. */
   extraSaucePrice?: number;
   /** Ingredient cost of one unit of the line (item or all combo parts, plus extras) when sold. */
@@ -147,8 +143,6 @@ export type Order = {
   cardId?: string;
   /** Optional first name, shown to the kitchen and called out when ready. */
   customerName?: string;
-  /** A note from the cashier to the cook for the whole order ("teacher, please hurry"). */
-  kitchenNote?: string;
   /** Stamps this order adds to the card (1 + double-stamp prizes). */
   stampsEarned: number;
   /** Reward thresholds redeemed in this order, e.g. [5]. */
@@ -221,9 +215,6 @@ export type CashMove = {
   cancelled?: { at: number; by: string; reason: string };
 };
 
-/** A wheel winner added by hand to show on the monitor. Display only: no money changes. */
-export type ManualWin = { id: string; name: string; prize: PrizeId; at: number; by: string };
-
 export type WasteEntry = { id: string; itemId: string; qty: number; reason: string; at: number; by: string };
 
 export type BusinessDay = {
@@ -242,8 +233,6 @@ export type BusinessDay = {
   stockCounts?: Record<string, StockCount>;
   /** Dropped, spoiled or mistake items: out of stock and counted as cost. */
   waste?: WasteEntry[];
-  /** Spin winners typed in by hand (manager PIN), shown on the monitor. */
-  winners?: ManualWin[];
   closedAt?: number;
   countedCash?: number;
   closedBy?: string;
@@ -262,8 +251,6 @@ export type Settings = {
   /** Bumped when the built-in menu changes, so devices with an old saved menu get the new one. */
   menuVersion: number;
   extraSidePrice: number;
-  /** Price of one extra rice on a bowl. */
-  extraRicePrice: number;
   extraSaucePrice: number;
   wheel: { paused: boolean; slots: WheelSlot[] };
   loyalty: { prefix: string; first: number; last: number; cardSize: number; rewards: Reward[]; rewardOrderEarnsStamp: boolean };

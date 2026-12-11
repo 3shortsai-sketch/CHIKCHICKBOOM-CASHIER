@@ -45,7 +45,6 @@ export function defaultSettings(): Settings {
     },
     menuVersion: MENU_VERSION,
     extraSidePrice: 20,
-    extraRicePrice: 20,
     extraSaucePrice: 10,
     wheel: {
       paused: false,
