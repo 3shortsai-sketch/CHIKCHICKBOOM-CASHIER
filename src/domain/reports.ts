@@ -1,4 +1,5 @@
 import { usedAfterCount, usesStock } from './inventory';
+import { pickupOf, SLOT_LABEL } from './pickup';
 import { itemById, lineCostEach, lineTotal, money2, stockUsage } from './pricing';
 import { paidSoFar, PRIZE_LABEL, prizeRefundTotal } from './wheel';
 import type { BusinessDay, CashMove, MenuItem, Order, OrderLine, PaymentMethod, PrizeId, Settings } from './types';
@@ -336,16 +337,18 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * Amounts are numbers (for Excel); text stays text.
  */
 export function orderRows(day: BusinessDay | undefined, all: Order[], s: Settings): Cell[][] {
-  const header = ['date', 'order', 'time', 'cashier', 'payment', 'reference', 'card', 'row_type', 'item', 'details', 'qty', 'unit_price', 'amount', 'cost', 'voided', 'void_reason'];
+  const header = ['date', 'order', 'time', 'cashier', 'payment', 'reference', 'card', 'row_type', 'item', 'details', 'qty', 'unit_price', 'amount', 'cost', 'voided', 'void_reason', 'pickup_time', 'deliver_to'];
   const out: Cell[][] = [header];
   for (const o of dayOrders(day, all).sort((a, b) => a.seq - b.seq)) {
     const base: Cell[] = [day?.date ?? '', o.number, time(o.createdAt), o.cashier, o.payment.method, o.payment.reference ?? '', o.cardId ?? ''];
-    const tail: Cell[] = [o.voided ? 'yes' : 'no', o.voided?.reason ?? ''];
+    const p = pickupOf(o);
+    const tail: Cell[] = [o.voided ? 'yes' : 'no', o.voided?.reason ?? '', p ? SLOT_LABEL[p.slot] : '', p?.deliverTo ?? ''];
     for (const l of o.lines) {
       const details = [
         l.choices?.side && `side: ${l.choices.side}`,
         l.choices?.extraSides?.length && `extra sides: ${l.choices.extraSides.join('/')}`,
         l.choices?.extraSauce && `extra sauce x${l.choices.extraSauce}`,
+        l.choices?.extraRice && `extra rice x${l.choices.extraRice}`,
         l.choices?.dip && `dip: ${l.choices.dip}`,
         (l.choices?.topping === 'fries' || l.combo?.parts.some((p) => p.topping === 'fries')) && 'fries on top',
         l.combo && l.combo.parts.map((p) => itemById(s, p.itemId)?.name ?? p.itemId).join(' + '),
@@ -365,7 +368,7 @@ export function orderRows(day: BusinessDay | undefined, all: Order[], s: Setting
   }
   for (const w of day?.waste ?? []) {
     const item = itemById(s, w.itemId);
-    out.push([day?.date ?? '', '', time(w.at), w.by, '', '', '', 'waste', item?.name ?? w.itemId, w.reason, w.qty, 0, 0, r2((item?.unitCost ?? 0) * w.qty), 'no', '']);
+    out.push([day?.date ?? '', '', time(w.at), w.by, '', '', '', 'waste', item?.name ?? w.itemId, w.reason, w.qty, 0, 0, r2((item?.unitCost ?? 0) * w.qty), 'no', '', '', '']);
   }
   return out;
 }
@@ -399,15 +402,27 @@ export function bestSellers(day: BusinessDay | undefined, all: Order[], s: Setti
     .map(([id]) => id);
 }
 
-export type Win = { orderId: string; number: string; prize: PrizeId; at: number };
+/** `orderId` is "manual:<id>" and `number` is empty for a winner added by hand. */
+export type Win = { orderId: string; number: string; name?: string; prize: PrizeId; at: number };
 
-/** Latest wheel wins today, newest first ("Try again" is not a win). */
+/** Who to show for a win: the customer's name, else the order number. */
+export function winnerName(w: Pick<Win, 'name' | 'number'>): string {
+  return w.name || w.number || 'A customer';
+}
+
+/**
+ * Latest wheel wins today, newest first ("Try again" is not a win): prizes
+ * logged on orders, plus winners the manager added by hand.
+ */
 export function recentWins(day: BusinessDay | undefined, all: Order[], n = 5): Win[] {
   const wins: Win[] = [];
   for (const o of liveOrders(dayOrders(day, all))) {
     for (const sp of o.spins) {
-      if (sp.prize !== 'tryAgain') wins.push({ orderId: o.id, number: o.number, prize: sp.prize, at: sp.at });
+      if (sp.prize !== 'tryAgain') wins.push({ orderId: o.id, number: o.number, name: o.customerName, prize: sp.prize, at: sp.at });
     }
+  }
+  for (const m of day?.manualWins ?? []) {
+    if (m && m.prize !== 'tryAgain') wins.push({ orderId: `manual:${m.id}`, number: '', name: m.name, prize: m.prize, at: m.at });
   }
   return wins.sort((a, b) => b.at - a.at).slice(0, n);
 }
