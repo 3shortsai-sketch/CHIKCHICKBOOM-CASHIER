@@ -4617,3 +4617,5 @@ th:first-child {
 .headcount tfoot th { border-top: 2px solid currentColor; }
 .headcount .revenue-input { width: 6.5rem; text-align: right; padding: 0.25rem 0.4rem; }
 .headcount-text { font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: pre; }
+.headcount h3 { margin: 1rem 0 0.4rem; }
+.headcount .net-row th { font-size: 1.05em; }

@@ -1,20 +1,24 @@
 import { useMemo, useState } from 'react';
-import { headcountTotals, parseHeadcount } from '../domain/headcount';
+import { headcountTotals, looksLikeSales, parseHeadcount, parseSales, withSales, withUnits } from '../domain/headcount';
 import { peso } from '../domain/pricing';
-import type { Headcount, Settings } from '../domain/types';
+import type { Settings } from '../domain/types';
 import { buildXlsx, XLSX_MIME, type XCell } from '../domain/xlsx';
 import { saveSettings, useDevice } from '../data/store';
 import { download, Modal } from '../ui/ui';
 
+/** Pesos with centavos only when there are any. */
+const money = (n: number) => peso(Math.round(n * 100) / 100);
+
 /**
- * "Bazaar sales (headcount)": the booth's own count of what sold each day,
- * pasted in once. It is the official record when the app's orders are
- * incomplete; the app's orders are not changed.
+ * "Bazaar sales (headcount)": the booth's own record of each bazaar day,
+ * pasted in. Two tables: units sold, and sales in pesos exactly as the booth
+ * recorded them (with extras, discounts, gross and net). The app's own orders
+ * are not changed.
  */
 export function HeadcountPanel({ s }: { s: Settings }) {
   const h = s.headcount;
   const [pasting, setPasting] = useState(false);
-  const totals = useMemo(() => (h ? headcountTotals(h) : null), [h]);
+  const t = useMemo(() => (h ? headcountTotals(h) : null), [h]);
 
   const setRevenue = (j: number, v: string) => {
     if (!h) return;
@@ -24,24 +28,35 @@ export function HeadcountPanel({ s }: { s: Settings }) {
   };
 
   const exportXlsx = () => {
-    if (!h || !totals) return;
+    if (!h || !t) return;
     const head = (...c: string[]): XCell[] => c.map((v) => ({ v, s: 'header' }));
+    const name = (r: (typeof t.rows)[number]) => r.menuName ?? r.name;
     const bytes = buildXlsx([
       {
-        name: 'Headcount',
-        widths: [34, 30, ...h.days.map(() => 10), 10, 10, 12],
+        name: 'Units sold',
+        widths: [34, ...h.days.map(() => 12), 10],
+        freezeHeader: true,
+        rows: [head('Product', ...h.days, 'Total'), ...t.rows.map((r): XCell[] => [name(r), ...h.days.map((_, j) => r.units[j] ?? 0), r.totalUnits]), ['Total units', ...t.unitsByDay, t.units]],
+      },
+      {
+        name: 'Sales',
+        widths: [34, ...h.days.map(() => 12), 12],
         freezeHeader: true,
         rows: [
-          head('Product (as counted)', 'On the menu as', ...h.days, 'Total', 'Price', 'Sales'),
-          ...totals.rows.map((r): XCell[] => [r.name, r.menuName ?? 'not on the menu', ...h.days.map((_, j) => r.units[j] ?? 0), r.totalUnits, r.price, r.sales]),
-          [{ v: 'Total', s: 'header' }, '', ...totals.unitsByDay, totals.units, '', totals.sales],
-          ['Sales at menu price', '', ...totals.salesByDay, '', '', totals.sales],
-          ['Real revenue (typed)', '', ...h.days.map((_, j) => h.revenue?.[j] ?? ''), '', '', ''],
+          head('Product', ...h.days, 'Total'),
+          ...t.rows.map((r): XCell[] => [name(r), ...r.daySales, r.sales]),
+          ...(h.extras ?? []).map((e): XCell[] => [e.label, ...h.days.map((_, j) => e.amounts[j] ?? 0), e.amounts.reduce((a, b) => a + b, 0)]),
+          ['Gross sales', ...t.grossByDay, t.gross],
+          ...(h.deductions ?? []).map((d): XCell[] => [d.label, ...h.days.map((_, j) => d.amounts[j] ?? 0), d.amounts.reduce((a, b) => a + b, 0)]),
+          ['Net sales', ...t.netByDay, t.net],
+          ['Real revenue (typed)', ...h.days.map((_, j) => h.revenue?.[j] ?? '')],
         ],
       },
     ]);
     download('chick-chick-boom-headcount.xlsx', bytes, XLSX_MIME);
   };
+
+  const hasRevenue = !!h?.revenue?.some((v) => v !== null && v !== undefined);
 
   return (
     <section className="panel wide headcount">
@@ -54,18 +69,21 @@ export function HeadcountPanel({ s }: { s: Settings }) {
           </button>
         )}
         <button className="btn small" onClick={() => setPasting(true)}>
-          {h ? 'Replace the table' : 'Paste your sales table'}
+          {h ? 'Paste a table' : 'Paste your sales table'}
         </button>
       </div>
-      {!h || !totals ? (
+      {!h || !t ? (
         <p className="muted">
-          Paste the count you made of what sold each day (product, then one column per day). It is shown here as the official record. The orders in the app are not changed.
+          Paste your own count of what sold each day (product, then one column per day): units sold, and sales in pesos if you have them. It is shown here as the official record. The orders in the app are not changed.
         </p>
       ) : (
         <>
           <p className="muted small">
-            Your own count, pasted {new Date(h.savedAt).toLocaleDateString()} by {h.by}. Sales = units × menu price, before prizes, vouchers and discounts. Free wheel prizes count as units, not sales.
+            Your own record, last pasted {new Date(h.savedAt).toLocaleDateString()} by {h.by}.{' '}
+            {t.recorded ? 'Sales are shown exactly as you recorded them.' : 'Sales = units × menu price, before prizes, vouchers and discounts. Paste your sales table in pesos to show your own amounts.'}
           </p>
+
+          <h3>Units sold</h3>
           <div className="table-scroll">
             <table>
               <thead>
@@ -77,17 +95,14 @@ export function HeadcountPanel({ s }: { s: Settings }) {
                     </th>
                   ))}
                   <th className="num">Total</th>
-                  <th className="num">Price</th>
-                  <th className="num">Sales</th>
                 </tr>
               </thead>
               <tbody>
-                {totals.rows.map((r, i) => (
+                {t.rows.map((r, i) => (
                   <tr key={i}>
                     <td>
                       {r.menuName ?? r.name}
                       {r.free && <span className="muted small"> (free prize)</span>}
-                      {!r.itemId && <span className="muted small"> (not on the menu)</span>}
                     </td>
                     {h.days.map((_, j) => (
                       <td key={j} className="num">
@@ -97,33 +112,94 @@ export function HeadcountPanel({ s }: { s: Settings }) {
                     <td className="num">
                       <b>{r.totalUnits}</b>
                     </td>
-                    <td className="num">{peso(r.price)}</td>
-                    <td className="num">{peso(r.sales)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th>Total units</th>
-                  {totals.unitsByDay.map((u, j) => (
+                  {t.unitsByDay.map((u, j) => (
                     <th key={j} className="num">
                       {u}
                     </th>
                   ))}
-                  <th className="num">{totals.units}</th>
-                  <th />
-                  <th />
+                  <th className="num">{t.units}</th>
                 </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <h3>Sales (₱)</h3>
+          <div className="table-scroll">
+            <table>
+              <thead>
                 <tr>
-                  <th>Sales at menu price</th>
-                  {totals.salesByDay.map((v, j) => (
-                    <th key={j} className="num">
-                      {peso(v)}
+                  <th>Product</th>
+                  {h.days.map((d) => (
+                    <th key={d} className="num">
+                      {d}
                     </th>
                   ))}
-                  <th />
-                  <th />
-                  <th className="num">{peso(totals.sales)}</th>
+                  <th className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.rows.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.menuName ?? r.name}</td>
+                    {r.daySales.map((v, j) => (
+                      <td key={j} className="num">
+                        {money(v)}
+                      </td>
+                    ))}
+                    <td className="num">
+                      <b>{money(r.sales)}</b>
+                    </td>
+                  </tr>
+                ))}
+                {(h.extras ?? []).map((e, i) => (
+                  <tr key={`x${i}`}>
+                    <td>{e.label}</td>
+                    {h.days.map((_, j) => (
+                      <td key={j} className="num">
+                        {money(e.amounts[j] ?? 0)}
+                      </td>
+                    ))}
+                    <td className="num">
+                      <b>{money(e.amounts.reduce((a, b) => a + b, 0))}</b>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th>Gross sales</th>
+                  {t.grossByDay.map((v, j) => (
+                    <th key={j} className="num">
+                      {money(v)}
+                    </th>
+                  ))}
+                  <th className="num">{money(t.gross)}</th>
+                </tr>
+                {(h.deductions ?? []).map((d, i) => (
+                  <tr key={`d${i}`}>
+                    <th>{d.label}</th>
+                    {h.days.map((_, j) => (
+                      <th key={j} className="num">
+                        {money(d.amounts[j] ?? 0)}
+                      </th>
+                    ))}
+                    <th className="num">{money(d.amounts.reduce((a, b) => a + b, 0))}</th>
+                  </tr>
+                ))}
+                <tr className="net-row">
+                  <th>Net sales</th>
+                  {t.netByDay.map((v, j) => (
+                    <th key={j} className="num">
+                      {money(v)}
+                    </th>
+                  ))}
+                  <th className="num">{money(t.net)}</th>
                 </tr>
                 <tr>
                   <th>Real revenue (type it)</th>
@@ -141,32 +217,25 @@ export function HeadcountPanel({ s }: { s: Settings }) {
                       />
                     </th>
                   ))}
-                  <th />
-                  <th />
-                  <th className="num">{h.revenue?.some((v) => v !== null && v !== undefined) ? peso(h.revenue.reduce<number>((a, v) => a + (v ?? 0), 0)) : ''}</th>
+                  <th className="num">{hasRevenue ? money(h.revenue!.reduce<number>((a, v) => a + (v ?? 0), 0)) : ''}</th>
                 </tr>
-                {h.revenue?.some((v) => v !== null && v !== undefined) && (
+                {hasRevenue && (
                   <tr>
-                    <th>Difference</th>
+                    <th>Difference from net sales</th>
                     {h.days.map((_, j) => {
                       const r = h.revenue?.[j];
                       return (
                         <th key={j} className="num">
-                          {r === null || r === undefined ? '' : peso(r - totals.salesByDay[j])}
+                          {r === null || r === undefined ? '' : money(r - t.netByDay[j])}
                         </th>
                       );
                     })}
-                    <th />
-                    <th />
                     <th />
                   </tr>
                 )}
               </tfoot>
             </table>
           </div>
-          <p className="muted small">
-            Difference = real revenue − sales at menu price. Below 0 usually means prizes, vouchers and discounts; above 0 usually means paid extras (extra sauce, sides).
-          </p>
         </>
       )}
       {pasting && <PasteHeadcount s={s} onClose={() => setPasting(false)} />}
@@ -174,74 +243,136 @@ export function HeadcountPanel({ s }: { s: Settings }) {
   );
 }
 
+type Kind = 'units' | 'sales';
+
 function PasteHeadcount({ s, onClose }: { s: Settings; onClose: () => void }) {
   const device = useDevice();
   const [text, setText] = useState('');
-  const parsed = useMemo(() => (text.trim() ? parseHeadcount(text, s) : null), [text, s]);
-  const totals = parsed ? headcountTotals(parsed) : null;
-  const ok = !!parsed && parsed.rows.length > 0 && parsed.days.length > 0;
+  const [chosen, setChosen] = useState<Kind | null>(null);
+  const kind: Kind = chosen ?? (looksLikeSales(text) ? 'sales' : 'units');
+  const by = device.cashier.trim() || 'Dashboard';
+
+  const units = useMemo(() => (text.trim() && kind === 'units' ? parseHeadcount(text, s) : null), [text, s, kind]);
+  const sales = useMemo(() => (text.trim() && kind === 'sales' ? parseSales(text, s) : null), [text, s, kind]);
+  const next = useMemo(() => {
+    if (units && units.rows.length && units.days.length) return withUnits(s.headcount, units, by, Date.now());
+    if (sales && (sales.products.length || sales.extras.length) && sales.days.length) return withSales(s.headcount, sales, by, Date.now());
+    return null;
+  }, [units, sales, s.headcount, by]);
+  const t = next ? headcountTotals(next) : null;
+  const problems = (units?.problems ?? sales?.problems ?? []).slice();
+  if (sales && t && sales.statedNet && sales.statedNet.some((v, j) => Math.abs(v - t.netByDay[j]) > 0.005)) {
+    problems.push({ line: 0, text: '', message: `Your Net sales line says ${sales.statedNet.map(money).join(' / ')}, but the lines above add up to ${t.netByDay.map(money).join(' / ')}. The lines above are shown.` });
+  }
+  if (sales && t && sales.statedGross && sales.statedGross.some((v, j) => Math.abs(v - t.grossByDay[j]) > 0.005)) {
+    problems.push({ line: 0, text: '', message: `Your Gross sales line says ${sales.statedGross.map(money).join(' / ')}, but the lines above add up to ${t.grossByDay.map(money).join(' / ')}. The lines above are shown.` });
+  }
 
   const save = () => {
-    if (!parsed || !ok) return;
-    const old = s.headcount;
-    // Keep revenue already typed for days with the same name.
-    const revenue = parsed.days.map((d) => {
-      const j = old?.days.indexOf(d) ?? -1;
-      return j >= 0 ? (old?.revenue?.[j] ?? null) : null;
-    });
-    const h: Headcount = { days: parsed.days, rows: parsed.rows, revenue, savedAt: Date.now(), by: device.cashier.trim() || 'Dashboard' };
-    saveSettings({ headcount: h });
+    if (!next) return;
+    saveSettings({ headcount: next });
     onClose();
   };
 
   return (
-    <Modal title="Paste your sales table" onClose={onClose} wide>
+    <Modal title="Paste a table" onClose={onClose} wide>
       <div className="stack">
         <p className="muted small">
-          One line per product: the name, then the count for each day. The first line can name the days (Product, Nov 23, Nov 24…). A Total column and a Total line are checked and left out. Copy it straight from a sheet, a chat or a table.
+          One line per product: the name, then one number for each day. The first line names the days (Product, Nov 23, Nov 24…). Paste the <b>units sold</b> table, or the <b>sales in pesos</b> table with its extra, Gross, "Less:" and Net lines. Copy it straight from a sheet, a chat or a table.
         </p>
-        <textarea className="input headcount-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Product\tNov 23\tNov 24\tNov 25\tNov 27\tTotal\nMango Slushie\t31\t43\t27\t33\t134\nOverload Fries\t29\t35\t32\t28\t124'} autoFocus />
-        {parsed && totals && (
-          <>
-            <p>
-              <b>{parsed.rows.length}</b> products, <b>{parsed.days.length}</b> days ({parsed.days.join(', ')}), <b>{totals.units}</b> units, <b>{peso(totals.sales)}</b> at menu price.
-            </p>
-            {parsed.problems.length > 0 && (
-              <ul className="error small">
-                {parsed.problems.map((p, i) => (
-                  <li key={i}>
-                    Line {p.line}: {p.message}
-                  </li>
-                ))}
-              </ul>
+        <textarea className="input headcount-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Product, Nov 23, Nov 24, Nov 25, Nov 27, Total\nMango Slushie, 31, 43, 27, 33, 134'} autoFocus />
+        <div className="segmented" role="radiogroup" aria-label="Which table is this">
+          <button className={kind === 'units' ? 'selected' : ''} onClick={() => setChosen('units')}>
+            Units sold
+          </button>
+          <button className={kind === 'sales' ? 'selected' : ''} onClick={() => setChosen('sales')}>
+            Sales in pesos
+          </button>
+        </div>
+        {t && next && (
+          <p>
+            {kind === 'units' ? (
+              <>
+                Units: <b>{units!.rows.length}</b> products, <b>{next.days.length}</b> days ({next.days.join(', ')}), <b>{t.units}</b> units.
+              </>
+            ) : (
+              <>
+                Sales: <b>{sales!.products.length}</b> products{sales!.extras.length ? `, ${sales!.extras.length} extra line${sales!.extras.length > 1 ? 's' : ''}` : ''}. Gross <b>{money(t.gross)}</b>, net <b>{money(t.net)}</b>.
+              </>
             )}
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>You wrote</th>
-                    <th>On the menu as</th>
-                    <th className="num">Units</th>
-                    <th className="num">Price</th>
+          </p>
+        )}
+        {problems.length > 0 && (
+          <ul className="error small">
+            {problems.map((p, i) => (
+              <li key={i}>
+                {p.line ? `Line ${p.line}: ` : ''}
+                {p.message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {kind === 'units' && units && units.rows.length > 0 && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>You wrote</th>
+                  <th>On the menu as</th>
+                  <th className="num">Units</th>
+                </tr>
+              </thead>
+              <tbody>
+                {units.rows.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.name}</td>
+                    <td>{r.menuName ?? <span className="error">not on the menu</span>}</td>
+                    <td className="num">{r.units.reduce((a, b) => a + b, 0)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {totals.rows.map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.name}</td>
-                      <td>{r.menuName ?? <span className="error">not on the menu</span>}</td>
-                      <td className="num">{r.totalUnits}</td>
-                      <td className="num">{r.free ? 'free' : peso(r.price)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {kind === 'sales' && sales && (sales.products.length > 0 || sales.extras.length > 0) && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>You wrote</th>
+                  <th>Shown as</th>
+                  <th className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sales.products.map((p, i) => (
+                  <tr key={i}>
+                    <td>{p.name}</td>
+                    <td>{p.menuName}</td>
+                    <td className="num">{money(p.amounts.reduce((a, b) => a + b, 0))}</td>
+                  </tr>
+                ))}
+                {sales.extras.map((e, i) => (
+                  <tr key={`x${i}`}>
+                    <td>{e.label}</td>
+                    <td>extra line (added to gross)</td>
+                    <td className="num">{money(e.amounts.reduce((a, b) => a + b, 0))}</td>
+                  </tr>
+                ))}
+                {sales.deductions.map((d, i) => (
+                  <tr key={`d${i}`}>
+                    <td>{d.label}</td>
+                    <td>taken off gross</td>
+                    <td className="num">−{money(d.amounts.reduce((a, b) => a + b, 0))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         <div className="row">
-          <button className="btn primary" disabled={!ok} onClick={save}>
-            {s.headcount ? 'Replace the saved table' : 'Save'}
+          <button className="btn primary" disabled={!next} onClick={save}>
+            Save
           </button>
           <button className="btn ghost" onClick={onClose}>
             Cancel
@@ -250,13 +381,13 @@ function PasteHeadcount({ s, onClose }: { s: Settings; onClose: () => void }) {
             <button
               className="btn ghost danger-text"
               onClick={() => {
-                if (confirm('Remove the pasted sales table from the dashboard? The orders in the app are not touched.')) {
+                if (confirm('Remove the pasted tables from the dashboard? The orders in the app are not touched.')) {
                   saveSettings({ headcount: undefined });
                   onClose();
                 }
               }}
             >
-              Remove the table
+              Remove the tables
             </button>
           )}
         </div>
