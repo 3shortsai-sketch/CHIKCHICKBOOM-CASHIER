@@ -253,6 +253,32 @@ Copy `firestore.rules` from this repo, put the booth login email(s) in place of 
 - g↔kg and ml↔L are converted. Packs, trays, boxes, ranges ("3-4 kg"), notes ("1 tray (30 pcs)"), decimal commas and totals are flagged as problems, never guessed. Unknown names are added as new ingredients (untick to skip).
 - **Import from one device only, while it shows Synced.** Ingredient counts are saved as one list, so two devices importing in the same second would overwrite each other.
 
+## Bazaar sales headcount (Dashboard → Paste a table)
+The booth's own count is the official record of the bazaar days. **The proper format** (one line per product: name, one number per day, then Total; a header line and a Total line):
+
+```
+Product, Nov 23, Nov 24, Nov 25, Nov 27, Total
+Regular Chicken Rice Bowl, 7, 5, 4, 13, 29
+Ala King Chicken Rice Bowl, 13, 12, 10, 21, 56
+Soy Garlic Chicken Rice Bowl, 13, 9, 14, 21, 57
+Garlic Butter Chicken Rice Bowl, 5, 3, 7, 7, 22
+Regular Fries, 9, 8, 16, 7, 40
+Overload Fries, 29, 35, 32, 28, 124
+Watermelon Slushie, 15, 15, 15, 19, 64
+Mango Slushie, 31, 43, 27, 33, 134
+Bottled Water, 1, 0, 2, 2, 5
+Choco Chip Cookie, 5, 4, 9, 5, 23
+Cookie Monster Velvet, 3, 3, 2, 6, 14
+Biscoff Cookie, 4, 4, 1, 7, 16
+Boom Combo A, 2, 2, 3, 1, 8
+Boom Combo B, 2, 1, 2, 2, 7
+Extra sauce (wheel prize), 0, 0, 1, 0, 1
+Total units, 139, 144, 145, 172, 600
+```
+
+- The sales table in pesos uses the same format (amounts instead of units), plus extra lines (added to gross), `Gross sales`, `Less: …` lines (taken off) and `Net sales`. Recorded amounts are shown exactly as written.
+- Old names (Regular Fries, Mango Slushie…) are matched to today's menu. A "(wheel prize)" line counts as units at ₱0.
+
 ## Start fresh (Setup)
 - **Clear practice (demo) data** and **Clear real data (start the bazaar fresh)** remove orders, business days, cash in/out and loyalty card records of that mode on every device. Menu, prices and passcodes stay.
 - Both need the Dashboard and Setup passcode; clearing real data also needs CLEAR typed. A backup file downloads first. Refused while a day of that mode is open.

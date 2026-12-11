@@ -326,7 +326,12 @@ export type HeadcountRow = {
   units: number[];
   /** A free wheel prize: counted as units, not as sales. */
   free?: boolean;
+  /** Sales in pesos per day as the booth recorded them (same order as days); used instead of units × price. */
+  salesByDay?: number[];
 };
+
+/** A money line of the booth's record that is not a product (extras added, discounts taken off), per day. */
+export type HeadcountLine = { label: string; amounts: number[] };
 
 /** The booth's own count of units sold per product per day. */
 export type Headcount = {
@@ -335,6 +340,10 @@ export type Headcount = {
   rows: HeadcountRow[];
   /** Real revenue per day, typed in by the booth (null = not typed). */
   revenue?: (number | null)[];
+  /** Money added to gross sales that is not a product line, e.g. "Extra sides and sauces (Nov 23)". */
+  extras?: HeadcountLine[];
+  /** Money taken off gross sales to get net sales, e.g. "Less: discounts and wheel paybacks". */
+  deductions?: HeadcountLine[];
   savedAt: number;
   by: string;
 };
