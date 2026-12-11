@@ -4610,3 +4610,10 @@ th:first-child {
 .trk-when {
   font-weight: 800;
 }
+
+/* ---- headcount (bazaar sales counted by the booth) ---- */
+.headcount { margin-bottom: 1rem; }
+.headcount .num { text-align: right; white-space: nowrap; }
+.headcount tfoot th { border-top: 2px solid currentColor; }
+.headcount .revenue-input { width: 6.5rem; text-align: right; padding: 0.25rem 0.4rem; }
+.headcount-text { font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: pre; }

@@ -12,6 +12,7 @@ import { useAuthState, useSyncStatus } from '../data/sync';
 import { TopBar } from '../ui/TopBar';
 import { download, ManagerConfirm, PinGate } from '../ui/ui';
 import { LineDetails } from './cashier/Cashier';
+import { HeadcountPanel } from './Headcount';
 
 export function Dashboard() {
   const pin = useStore((s) => s.settings.adminPin);
@@ -257,6 +258,7 @@ function DashboardInner() {
         <TopBar title="Dashboard" />
         <div className="dash-body">
           <p className="empty">No business day yet. Open one on the cashier screen.</p>
+          <HeadcountPanel s={s} />
           <div className="dash-grid">
             <RestorePanel msg={restoreMsg} setMsg={setRestoreMsg} />
           </div>
@@ -321,6 +323,8 @@ function DashboardInner() {
           <button className="btn" onClick={() => download(`ccb-backup-${new Date().toISOString().slice(0, 16).replace(':', '')}.json`, exportBackup(), 'application/json')}>Download backup</button>
         </div>
         <h1 className="print-only">Chick Chick Boom — Day report {day.date}</h1>
+
+        <HeadcountPanel s={s} />
 
         <section className="goal">
           <div className="goal-text">
